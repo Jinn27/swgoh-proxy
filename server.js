@@ -4,12 +4,17 @@ const cors = require('cors');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Abilita le richieste dalla tua Web App
 app.use(cors());
 app.use(express.json());
 
-// Endpoint: GET /api/player/:allyCode
-// Esempio: http://localhost:3000/api/player/123456789
+// Header per simulare un normale browser ed evitare il blocco 403
+const BROWSER_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+  'Accept': 'application/json, text/plain, */*',
+  'Accept-Language': 'it-IT,it;q=0.9,en-US;q=0.8,en;q=0.7',
+  'Referer': 'https://swgoh.gg/'
+};
+
 app.get('/api/player/:allyCode', async (req, res) => {
   const allyCode = req.params.allyCode.replace(/-/g, '').trim();
 
@@ -18,29 +23,30 @@ app.get('/api/player/:allyCode', async (req, res) => {
   }
 
   try {
-    // 1. Recupero roster e statistiche da swgoh.gg
-    const playerRes = await fetch(`https://swgoh.gg/api/player/${allyCode}/`);
+    const playerRes = await fetch(`https://swgoh.gg/api/player/${allyCode}/`, {
+      headers: BROWSER_HEADERS
+    });
     if (!playerRes.ok) {
       throw new Error(`swgoh.gg ha risposto con stato ${playerRes.status}`);
     }
     const playerData = await playerRes.json();
 
-    // 2. Recupero delle immagini ufficiali dei personaggi (cache semplificata)
-    const unitsRes = await fetch('https://swgoh.gg/api/characters/');
+    const unitsRes = await fetch('https://swgoh.gg/api/characters/', {
+      headers: BROWSER_HEADERS
+    });
     const unitsData = await unitsRes.json();
     const imageMap = {};
     for (const unit of unitsData) {
       imageMap[unit.base_id] = unit.image;
     }
 
-    // 3. Formattazione pulita dei dati per la nostra Web App
     const formattedRoster = playerData.units.map((u) => ({
       id: u.data.base_id,
       name: u.data.name,
       gear: u.data.gear_level,
       relic: u.data.relic_tier ? Math.max(0, u.data.relic_tier - 2) : 0,
       power: u.data.power,
-      speed: u.data.stats?.['5'] || 0, // ID 5 = Velocità
+      speed: u.data.stats?.['5'] || 0,
       image: imageMap[u.data.base_id] || ''
     }));
 
@@ -59,12 +65,13 @@ app.get('/api/player/:allyCode', async (req, res) => {
   }
 });
 
-// Endpoint per recuperare le mod equipaggiate
 app.get('/api/mods/:allyCode', async (req, res) => {
   const allyCode = req.params.allyCode.replace(/-/g, '').trim();
 
   try {
-    const modsRes = await fetch(`https://swgoh.gg/api/player/${allyCode}/mods/`);
+    const modsRes = await fetch(`https://swgoh.gg/api/player/${allyCode}/mods/`, {
+      headers: BROWSER_HEADERS
+    });
     if (!modsRes.ok) {
       throw new Error(`swgoh.gg mods ha risposto con stato ${modsRes.status}`);
     }
